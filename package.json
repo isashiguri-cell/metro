@@ -1,16 +1,32 @@
 {
   "name": "echo-9-exodus-3d",
-  "version": "2.0.0",
-  "private": true,
+  "version": "2.1.0",
+  "description": "ECHO-9: EXODUS 3D - Sci-Fi Time-Loop Adventure (PC & Android)",
+  "main": "electron-main.js",
   "scripts": {
-    "assets": "node scripts/build_assets.mjs"
+    "assets": "node scripts/build_assets.mjs",
+    "start": "electron .",
+    "build:win": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.echo9.exodus3d.pc",
+    "productName": "ECHO-9-Exodus-3D",
+    "files": [
+      "electron-main.js",
+      "www/**/*"
+    ],
+    "win": {
+      "target": "portable"
+    }
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",
     "@capacitor/core": "^6.0.0",
-    "three": "^0.169.0"
+    "three": "^0.149.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.0.0"
+    "@capacitor/cli": "^6.0.0",
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
   }
 }
