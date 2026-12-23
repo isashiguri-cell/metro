@@ -29,8 +29,8 @@ jobs:
       - name: Generate PBR & Audio pack (~450 MB)
         run: npm run assets
 
-      - name: Copy Three.js bundle into www
-        run: cp node_modules/three/build/three.min.js www/three.min.js
+      - name: Download Three.js UMD bundle into www
+        run: curl -fL https://unpkg.com -o www/three.min.js
 
       - name: Add Android platform
         run: |
