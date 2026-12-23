@@ -1,0 +1,11 @@
+{
+  "appId": "com.echo9.exodus3d",
+  "appName": "ECHO-9: EXODUS 3D",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
