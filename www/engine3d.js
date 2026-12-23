@@ -24,6 +24,8 @@ const Engine3D = {
   yaw: 0,
   pitch: 0,
   joyVec: { x: 0, y: 0 },
+  keys: {},
+  mouseSensitivity: 1.0,
 
   flags: {},
   clues: [],
@@ -31,13 +33,14 @@ const Engine3D = {
 
   init() {
     const canvas = document.getElementById('glCanvas');
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    // Оптимизация под встроенное видеоядро (iGPU): antialias: false для стабильных 60 FPS
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'default' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x06090c, 0.055);
 
-    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 80);
+    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 80);
     this.camera.rotation.order = 'YXZ';
 
     this.flashlight = new THREE.SpotLight(0xfff0cc, 3.2, 28, Math.PI / 5, 0.45, 1.2);
@@ -59,7 +62,7 @@ const Engine3D = {
 
     if (!this.loadProgress()) {
       this.loadSector(1);
-      this.say('Очнулся в Крио-доке. Следи за зарядом фонаря (Динамо) и фильтрами!');
+      this.say('Очнулся в Крио-доке. Кликни по экрану для захвата мыши (WASD — ход, F — фонарь).');
     }
 
     window.addEventListener('resize', () => {
@@ -77,7 +80,7 @@ const Engine3D = {
       b.classList.toggle('active', b.dataset.q === q);
     });
     if (q === 'low') {
-      this.renderer.setPixelRatio(0.75);
+      this.renderer.setPixelRatio(0.85);
       this.renderer.shadowMap.enabled = false;
     } else if (q === 'medium') {
       this.renderer.setPixelRatio(1.0);
@@ -216,7 +219,7 @@ const Engine3D = {
 
     this.rebuildGeometry();
     this.updateHUD();
-    this.say(this.era === 'past' ? 'Хроно-сдвиг в 1986 год! Остерегайся дроида (используй Шокер ⚡).' : 'Возврат в 2026 год.');
+    this.say(this.era === 'past' ? 'Хроно-сдвиг в 1986 год! Остерегайся дроида (ЛКМ — Шокер).' : 'Возврат в 2026 год.');
   },
 
   fireTaser() {
@@ -265,6 +268,11 @@ const Engine3D = {
     }
   },
 
+  openModal(el) {
+    el.classList.remove('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
+  },
+
   openCodePuzzle() {
     const modal = document.getElementById('puzzle-modal');
     document.getElementById('puzzle-title').textContent = 'ЯДРО ИИ «МАТЬ» // ВВОД КОДА (4815)';
@@ -276,7 +284,7 @@ const Engine3D = {
         <button id="code-submit" class="q-btn" style="text-align:center;">ПОДТВЕРДИТЬ</button>
       </div>
     `;
-    modal.classList.remove('hidden');
+    this.openModal(modal);
     document.getElementById('code-submit').onclick = () => {
       if (document.getElementById('code-inp').value === '4815') {
         this.flags.serverOpen = true;
@@ -305,7 +313,7 @@ const Engine3D = {
         </div>
       </div>
     `;
-    modal.classList.remove('hidden');
+    this.openModal(modal);
     document.getElementById('fin-sleep').onclick = () => { modal.classList.add('hidden'); this.showEnding('sleep'); };
     document.getElementById('fin-silence').onclick = () => { modal.classList.add('hidden'); this.showEnding('silence'); };
     if (secrets >= 5) {
@@ -328,7 +336,7 @@ const Engine3D = {
       text.textContent = 'Модуль «Ковчег» успешно всплыл на поверхность! Люки открылись навстречу солнцу и чистому воздуху ожившей Земли.';
     }
     localStorage.removeItem('echo9_3d_save');
-    m.classList.remove('hidden');
+    this.openModal(m);
   },
 
   saveProgress() {
@@ -355,7 +363,70 @@ const Engine3D = {
       return false;
     }
   },
+
+  toggleTablet() {
+    const modal = document.getElementById('tablet-modal');
+    if (!modal.classList.contains('hidden')) {
+      modal.classList.add('hidden');
+      return;
+    }
+    const list = document.getElementById('tablet-list');
+    list.innerHTML = this.clues.length === 0
+      ? 'Записей пока нет. Исследуйте отсеки станции.'
+      : this.clues.map(c => `<div class="clue-item ${c.secret ? 'secret' : ''}"><strong>${c.title}</strong><br>${c.text}</div>`).join('');
+    this.openModal(modal);
+  },
   bindControls() {
+    const canvas = document.getElementById('glCanvas');
+    const lockBanner = document.getElementById('pointer-lock-banner');
+
+    canvas.addEventListener('click', () => {
+      if (document.pointerLockElement !== canvas) {
+        canvas.requestPointerLock?.();
+      } else {
+        this.fireTaser();
+      }
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === canvas;
+      if (lockBanner) lockBanner.classList.toggle('hidden', locked);
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === canvas) {
+        const sens = 0.0022 * this.mouseSensitivity;
+        this.yaw -= e.movementX * sens;
+        this.pitch = Math.max(-1.1, Math.min(1.1, this.pitch - e.movementY * sens));
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      this.keys[e.code] = true;
+      if (e.code === 'KeyF') {
+        this.flashlightOn = !this.flashlightOn;
+        this.flashlight.visible = this.flashlightOn && this.battery > 0;
+      } else if (e.code === 'KeyG') {
+        this.battery = Math.min(100, this.battery + 18);
+        this.flashlight.visible = this.flashlightOn;
+        this.say('🔋 Динамо-машина: подзарядка фонаря!');
+      } else if (e.code === 'KeyE') {
+        if (this.activeTarget) this.activeTarget.onUse(this);
+      } else if (e.code === 'KeyQ') {
+        const sec = World3D.sectors[this.sectorId];
+        if (sec.anomalyZ !== null && Math.abs(this.pos.z - sec.anomalyZ) < 2.8) {
+          this.switchEra();
+        }
+      } else if (e.code === 'Tab') {
+        e.preventDefault();
+        this.toggleTablet();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys[e.code] = false;
+    });
+
     const joyZone = document.getElementById('joystick-zone');
     const stick = document.getElementById('joystick-stick');
     let joyStart = null;
@@ -411,24 +482,40 @@ const Engine3D = {
       this.flashlightOn = !this.flashlightOn;
       this.flashlight.visible = this.flashlightOn && this.battery > 0;
     };
-
     document.getElementById('btn-dynamo').onclick = () => {
       this.battery = Math.min(100, this.battery + 18);
       this.flashlight.visible = this.flashlightOn;
       this.say('🔋 Динамо-машина: подзарядка фонаря!');
     };
-
     document.getElementById('btn-taser').onclick = () => this.fireTaser();
     document.getElementById('btn-chrono').onclick = () => this.switchEra();
     document.getElementById('btn-interact').onclick = () => {
       if (this.activeTarget) this.activeTarget.onUse(this);
     };
 
-    document.getElementById('btn-menu').onclick = () => document.getElementById('settings-modal').classList.remove('hidden');
+    document.getElementById('btn-menu').onclick = () => this.openModal(document.getElementById('settings-modal'));
     document.getElementById('close-settings').onclick = () => document.getElementById('settings-modal').classList.add('hidden');
     document.querySelectorAll('.q-btn[data-q]').forEach(btn => {
       btn.onclick = () => this.applyQuality(btn.dataset.q);
     });
+
+    const sensSlider = document.getElementById('mouse-sens');
+    if (sensSlider) {
+      sensSlider.oninput = (e) => {
+        this.mouseSensitivity = parseFloat(e.target.value);
+        document.getElementById('sens-val').textContent = this.mouseSensitivity.toFixed(1);
+      };
+    }
+
+    const fovSlider = document.getElementById('cam-fov');
+    if (fovSlider) {
+      fovSlider.oninput = (e) => {
+        const val = parseInt(e.target.value, 10);
+        this.camera.fov = val;
+        this.camera.updateProjectionMatrix();
+        document.getElementById('fov-val').textContent = val;
+      };
+    }
 
     document.getElementById('btn-toggle-audio').onclick = (e) => {
       this.audioEnabled = !this.audioEnabled;
@@ -442,13 +529,12 @@ const Engine3D = {
       location.reload();
     };
 
-    document.getElementById('btn-tablet').onclick = () => {
-      const list = document.getElementById('tablet-list');
-      list.innerHTML = this.clues.length === 0
-        ? 'Записей пока нет. Исследуйте отсеки станции.'
-        : this.clues.map(c => `<div class="clue-item ${c.secret ? 'secret' : ''}"><strong>${c.title}</strong><br>${c.text}</div>`).join('');
-      document.getElementById('tablet-modal').classList.remove('hidden');
-    };
+    const exitBtn = document.getElementById('btn-exit-pc');
+    if (exitBtn) {
+      exitBtn.onclick = () => window.close();
+    }
+
+    document.getElementById('btn-tablet').onclick = () => this.toggleTablet();
     document.getElementById('close-tablet').onclick = () => document.getElementById('tablet-modal').classList.add('hidden');
     document.getElementById('close-puzzle').onclick = () => document.getElementById('puzzle-modal').classList.add('hidden');
     document.getElementById('btn-new-cycle').onclick = () => location.reload();
@@ -460,11 +546,26 @@ const Engine3D = {
     const sec = World3D.sectors[this.sectorId];
     if (this.taserCooldown > 0) this.taserCooldown--;
 
-    const speed = 0.085;
+    let fwd = this.joyVec.y;
+    let strafe = this.joyVec.x;
+    if (this.keys['KeyW'] || this.keys['ArrowUp']) fwd -= 1;
+    if (this.keys['KeyS'] || this.keys['ArrowDown']) fwd += 1;
+    if (this.keys['KeyA'] || this.keys['ArrowLeft']) strafe -= 1;
+    if (this.keys['KeyD'] || this.keys['ArrowRight']) strafe += 1;
+
+    const len = Math.hypot(fwd, strafe);
+    if (len > 1) {
+      fwd /= len;
+      strafe /= len;
+    }
+
+    const isSprint = this.keys['ShiftLeft'] || this.keys['ShiftRight'];
+    const speed = isSprint ? 0.14 : 0.085;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
-    const moveX = (this.joyVec.x * cos + this.joyVec.y * sin) * speed;
-    const moveZ = (this.joyVec.y * cos - this.joyVec.x * sin) * speed;
+
+    const moveX = (strafe * cos + fwd * sin) * speed;
+    const moveZ = (fwd * cos - strafe * sin) * speed;
 
     this.pos.x = Math.max(-3.8, Math.min(3.8, this.pos.x + moveX));
     this.pos.z = Math.max(-sec.length + 1.2, Math.min(-1.0, this.pos.z + moveZ));
@@ -487,6 +588,8 @@ const Engine3D = {
 
     const nearAnom = sec.anomalyZ !== null && Math.abs(this.pos.z - sec.anomalyZ) < 2.8;
     document.getElementById('btn-chrono').disabled = !nearAnom;
+    const hintChrono = document.getElementById('hint-chrono');
+    if (hintChrono) hintChrono.style.opacity = nearAnom ? '1' : '0.35';
 
     if (this.droidMesh) {
       if (this.droidStunTimer > 0) {
@@ -515,7 +618,7 @@ const Engine3D = {
     this.activeTarget = found;
     const promptEl = document.getElementById('interact-prompt');
     if (found) {
-      promptEl.textContent = `[ ✋ ${found.prompt} ]`;
+      promptEl.textContent = `[ E / ✋ ${found.prompt} ]`;
       promptEl.classList.remove('hidden');
     } else {
       promptEl.classList.add('hidden');
