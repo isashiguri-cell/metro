@@ -2,61 +2,69 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>ECHO-9: EXODUS 3D</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ECHO-9: EXODUS 3D (PC Edition)</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="game-wrapper">
-    <!-- 3D WebGL сцена -->
     <canvas id="glCanvas"></canvas>
 
-    <!-- Эффект стекла противогаза / визора скафандра с трещинами -->
+    <!-- Визор скафандра -->
     <div id="visor-overlay">
       <div class="visor-crack"></div>
-      <div id="visor-fog"></div>
     </div>
 
-    <!-- Вспышка Хроно-сдвига -->
     <div id="chrono-flash" class="hidden"></div>
 
-    <!-- Верхний HUD (Сектор, Фильтр противогаза, Заряд фонаря, Настройки) -->
+    <!-- Верхний HUD -->
     <div id="hud-top">
       <div class="hud-group">
-        <button id="btn-menu" class="hud-btn">⚙️ ГРАФИКА</button>
-        <button id="btn-tablet" class="hud-btn">📋 ЖУРНАЛ (<span id="secret-counter">0</span>/5)</button>
+        <button id="btn-menu" class="hud-btn">⚙️ МЕНЮ [ESC]</button>
+        <button id="btn-tablet" class="hud-btn">📋 ЖУРНАЛ [TAB] (<span id="secret-counter">0</span>/5)</button>
       </div>
 
       <div id="sector-banner" class="era-present">2026 // СЕКТОР 01: КРИО-ДОК</div>
 
       <div class="hud-group status-bars">
-        <div class="meter" title="Фильтр противогаза">
+        <div class="meter">
           <span>☣️ ФИЛЬТР</span>
           <div class="bar-bg"><div id="bar-filter" style="width: 100%"></div></div>
         </div>
-        <div class="meter" title="Заряд фонаря">
-          <span>🔦 СВЕТ</span>
+        <div class="meter">
+          <span>🔦 СВЕТ [F/G]</span>
           <div class="bar-bg"><div id="bar-battery" style="width: 100%"></div></div>
         </div>
       </div>
     </div>
 
-    <!-- Центральный прицел и подсказка взаимодействия -->
-    <div id="crosshair">
-      <div class="dot"></div>
-      <div id="interact-prompt" class="hidden">[ НАЖМИ ✋ ЧТОБЫ ВЗАИМОДЕЙСТВОВАТЬ ]</div>
+    <!-- Подсказка захвата мыши для ПК -->
+    <div id="pointer-lock-banner">
+      КЛИКНИ ПО ЭКРАНУ ДЛЯ ЗАХВАТА МЫШИ (WASD — ход, Shift — бег, F — фонарь, G — динамо, E — действие, Q — сдвиг)
     </div>
 
-    <!-- Нижнее мобильное управление: Левый стик + Правая зона обзора + Кнопки действия -->
+    <!-- Центральный прицел -->
+    <div id="crosshair">
+      <div class="dot"></div>
+      <div id="interact-prompt" class="hidden">[ НАЖМИ E ЧТОБЫ ВЗАИМОДЕЙСТВОВАТЬ ]</div>
+    </div>
+
+    <!-- Панель горячих клавиш внизу (для ПК) -->
+    <div id="pc-hotbar">
+      <div class="key-hint"><span>WASD</span> Ходьба</div>
+      <div class="key-hint"><span>SHIFT</span> Бег</div>
+      <div class="key-hint"><span>F</span> Фонарь</div>
+      <div class="key-hint"><span>G</span> Динамо</div>
+      <div class="key-hint"><span>ЛКМ</span> Шокер</div>
+      <div class="key-hint" id="hint-chrono"><span>Q</span> Хроно-сдвиг</div>
+    </div>
+
+    <!-- Сенсорное управление (автоматически скрывается на ПК, работает на Android) -->
     <div id="touch-controls">
       <div id="joystick-zone">
-        <div id="joystick-base">
-          <div id="joystick-stick"></div>
-        </div>
+        <div id="joystick-base"><div id="joystick-stick"></div></div>
       </div>
-
       <div id="look-zone"></div>
-
       <div id="action-buttons">
         <button id="btn-chrono" class="act-btn chrono" disabled>⏳<br><span>СДВИГ</span></button>
         <button id="btn-interact" class="act-btn interact">✋<br><span>ДЕЙСТВИЕ</span></button>
@@ -66,33 +74,42 @@
       </div>
     </div>
 
-    <!-- Субтитры / Мысли Кассиана -->
     <div id="subtitle-box" class="hidden"></div>
 
-    <!-- Модальное окно: Настройки графики (Низкое / Среднее / Ультра 4K) -->
+    <!-- Меню настроек графики (под встроенную графику iGPU) и мыши -->
     <div id="settings-modal" class="modal hidden">
       <div class="term-box">
         <div class="term-head">
-          <span>НАСТРОЙКИ ГРАФИКИ И ПРОИЗВОДИТЕЛЬНОСТИ</span>
+          <span>НАСТРОЙКИ ГРАФИКИ (iGPU ОПТИМИЗАЦИЯ) И УПРАВЛЕНИЯ</span>
           <button id="close-settings" class="close-btn">[ X ]</button>
         </div>
-        <p class="term-desc">Выберите качество PBR-текстур, теней и разрешения рендера под ваш смартфон:</p>
+
+        <p class="term-desc">Профиль графики под видеоядро ноутбука:</p>
         <div class="quality-grid">
-          <button class="q-btn" data-q="low">НИЗКОЕ (60 FPS / Экономия батареи)</button>
-          <button class="q-btn active" data-q="medium">СРЕДНЕЕ (Динамический свет + Normal Maps)</button>
-          <button class="q-btn" data-q="ultra">УЛЬТРА (Максимальные PBR-текстуры + Тени)</button>
+          <button class="q-btn" data-q="low">ЭКОНОМНЫЙ (60 FPS для слабой встроенной графики)</button>
+          <button class="q-btn active" data-q="medium">ОПТИМАЛЬНЫЙ iGPU (Normal Maps + Стабильные 60 FPS)</button>
+          <button class="q-btn" data-q="ultra">ВЫСОКИЙ (Максимальное разрешение + Динамический свет)</button>
         </div>
-        <div class="term-head" style="margin-top: 14px;">
-          <span>АУДИО И СОХРАНЕНИЕ</span>
+
+        <div class="slider-row">
+          <label>Чувствительность мыши: <span id="sens-val">1.0</span></label>
+          <input id="mouse-sens" type="range" min="0.3" max="2.5" step="0.1" value="1.0">
         </div>
-        <div style="display:flex; gap:10px; margin-top:8px;">
+
+        <div class="slider-row">
+          <label>Угол обзора (FOV): <span id="fov-val">75</span>°</label>
+          <input id="cam-fov" type="range" min="65" max="100" step="5" value="75">
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
           <button id="btn-toggle-audio" class="q-btn">🔊 ЗВУК: ВКЛ</button>
           <button id="btn-reset-save" class="q-btn" style="border-color:#ff595e; color:#ff595e;">⚠️ СБРОС ПРОГРЕССА</button>
+          <button id="btn-exit-pc" class="q-btn" style="border-color:#ffd166; color:#ffd166;">🚪 ВЫЙТИ НА РАБОЧИЙ СТОЛ</button>
         </div>
       </div>
     </div>
 
-    <!-- Модальное окно: Планшет улик -->
+    <!-- Планшет улик -->
     <div id="tablet-modal" class="modal hidden">
       <div class="term-box">
         <div class="term-head">
@@ -103,7 +120,7 @@
       </div>
     </div>
 
-    <!-- Модальное окно: Терминалы и Головоломки -->
+    <!-- Терминалы и головоломки -->
     <div id="puzzle-modal" class="modal hidden">
       <div class="term-box">
         <div class="term-head">
@@ -114,13 +131,13 @@
       </div>
     </div>
 
-    <!-- Экран концовки -->
+    <!-- Финал -->
     <div id="ending-modal" class="modal hidden">
       <div class="term-box" style="text-align:center;">
         <div id="ending-tag" style="color:#ffd166; font-weight:bold;">ФИНАЛ</div>
         <h2 id="ending-title" style="margin:12px 0; color:#80ffba;"></h2>
         <p id="ending-text" style="margin-bottom:18px; line-height:1.5;"></p>
-        <button id="btn-new-cycle" class="q-btn">НАЧАТЬ ЗАНОВО</button>
+        <button id="btn-new-cycle" class="q-btn" style="text-align:center;">НАЧАТЬ ЗАНОВО</button>
       </div>
     </div>
   </div>
